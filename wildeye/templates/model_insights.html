@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Model Insights · WildEye{% endblock %}
+{% block content %}
+
+<h1>Model Insights</h1>
+
+{% if not has_results %}
+<p class="empty-state">
+    No training results yet. Run <code>python -m src.wildeye.models.train</code> to train and compare both
+    architectures, then <code>python -m src.wildeye.deployment.export_tflite</code> for the edge-deployment
+    benchmark.
+</p>
+{% else %}
+
+<section>
+    <h2>Architecture Comparison</h2>
+    <table class="results-table">
+        <thead>
+            <tr>
+                <th>Architecture</th><th>Total Params</th><th>Trainable (Stage 2)</th>
+                <th>Test Accuracy</th><th>Latency (ms)</th><th>Size (MB)</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for r in architecture_comparison %}
+            <tr {% if shipped_architecture.architecture == r.architecture %}class="shipped-row"{% endif %}>
+                <td>{{ r.architecture }}{% if shipped_architecture.architecture == r.architecture %} <span class="badge">shipped</span>{% endif %}</td>
+                <td>{{ "{:,}".format(r.total_params) }}</td>
+                <td>{{ "{:,}".format(r.trainable_params_stage2) }}</td>
+                <td>{{ (r.test_accuracy * 100) | round(2) }}%</td>
+                <td>{{ r.inference_latency_ms | round(2) }}</td>
+                <td>{{ r.model_file_size_mb | round(2) }}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% if shipped_architecture.ship_reason %}
+        <p class="reasoning-note"><strong>Why this model shipped:</strong> {{ shipped_architecture.ship_reason }}</p>
+    {% endif %}
+</section>
+
+{% if evaluation %}
+<section>
+    <h2>Evaluation Metrics (Shipped Model)</h2>
+    <div class="stats-grid">
+        <div class="stat-card"><span>{{ (evaluation.accuracy * 100) | round(2) }}%</span><label>Accuracy</label></div>
+        <div class="stat-card"><span>{{ (evaluation.macro_f1 * 100) | round(2) }}%</span><label>Macro F1</label></div>
+        <div class="stat-card"><span>{{ (evaluation.macro_roc_auc * 100) | round(2) }}%</span><label>Macro ROC-AUC</label></div>
+        <div class="stat-card"><span>{{ (evaluation.macro_pr_auc * 100) | round(2) }}%</span><label>Macro PR-AUC</label></div>
+    </div>
+    <p class="reasoning-note">PR-AUC is the more honest number on this imbalanced, 90-class dataset -- ROC-AUC
+       can look misleadingly good when most classes are easy negatives.</p>
+
+    {% if evaluation.worst_classes %}
+    <h3>Lowest-Performing Classes (F1)</h3>
+    <table class="results-table">
+        <thead><tr><th>Species</th><th>F1 Score</th></tr></thead>
+        <tbody>
+        {% for name, f1 in evaluation.worst_classes %}
+            <tr><td>{{ name }}</td><td>{{ (f1 * 100) | round(1) }}%</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+</section>
+{% endif %}
+
+{% if gradcam_manifest %}
+<section>
+    <h2>Grad-CAM Explainability Gallery</h2>
+    <p class="subtitle">Heatmaps show which image regions drove each prediction -- red/yellow is highest influence.</p>
+    <div class="gradcam-grid">
+        {% for sample in gradcam_manifest %}
+        <div class="gradcam-item {% if not sample.correct %}misclassified{% endif %}">
+            <img src="{{ url_for('static', filename=sample.image_path) }}" alt="Grad-CAM for {{ sample.pred_label }}">
+            <p>True: <strong>{{ sample.true_label }}</strong><br>Pred: <strong>{{ sample.pred_label }}</strong>
+               {% if not sample.correct %}<span class="badge badge-warn">misclassified</span>{% endif %}</p>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+{% if deployment_benchmark %}
+<section>
+    <h2>Edge Deployment Benchmark</h2>
+    <table class="results-table">
+        <thead><tr><th>Variant</th><th>Size (MB)</th><th>Latency (ms)</th><th>Accuracy</th><th>&Delta; vs. original</th></tr></thead>
+        <tbody>
+        {% for r in deployment_benchmark %}
+            <tr {% if deployment_shipped.variant == r.variant %}class="shipped-row"{% endif %}>
+                <td>{{ r.variant }}{% if deployment_shipped.variant == r.variant %} <span class="badge">shipped</span>{% endif %}</td>
+                <td>{{ r.file_size_mb | round(3) }}</td>
+                <td>{{ r.latency_ms | round(2) }}</td>
+                <td>{{ (r.accuracy * 100) | round(2) }}%</td>
+                <td>{{ "%+.2f" | format(r.accuracy_delta_vs_original * 100) }}%</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% if deployment_shipped.reason %}
+        <p class="reasoning-note"><strong>Why this variant ships:</strong> {{ deployment_shipped.reason }}</p>
+    {% endif %}
+</section>
+{% endif %}
+
+{% endif %}
+{% endblock %}

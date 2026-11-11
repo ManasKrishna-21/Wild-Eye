@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}Live Scan HUD · WildEye Tactical Bio-Telemetry{% endblock %}
+
+{% block content %}
+<div class="camera-hud-viewport" id="hudContainer">
+    <!-- Near-Black Edge Vignette -->
+    <div class="camera-vignette"></div>
+
+    <!-- Video Feed & Offscreen Canvas -->
+    <video id="hudVideo" autoplay playsinline muted></video>
+    <canvas id="hudCanvas" style="display: none;"></canvas>
+
+    <!-- Synthetic Stream Canvas for Simulation Mode if Camera is unavailable -->
+    <canvas id="hudSimCanvas" style="position: absolute; width: 100%; height: 100%; object-fit: cover; z-index: 1; display: none;"></canvas>
+
+    <!-- Tactical Grid & Corner Telemetry -->
+    <div class="hud-tactical-overlay">
+        <div class="hud-center-crosshair"></div>
+
+        <!-- Telemetry Corners -->
+        <div class="hud-telemetry-corner top-left">
+            <div>CAM-FEED: OPTICAL-IR-01</div>
+            <div style="color: var(--text-muted); font-size: 9px;" id="hudFpsText">FPS: 30.0 · EXPOSURE: AUTO</div>
+        </div>
+
+        <div class="hud-telemetry-corner top-right">
+            <div>GRID: SECTOR 04 BASIN</div>
+            <div style="color: var(--text-muted); font-size: 9px;" id="hudCoordsText">-02°19'44"S 34°50'12"E</div>
+        </div>
+
+        <div class="hud-telemetry-corner bottom-left">
+            <div>TAXA DB: 90 SPECIES</div>
+            <div style="color: var(--text-muted); font-size: 9px;">BACKBONE: EFFICIENTNET-B0</div>
+        </div>
+
+        <div class="hud-telemetry-corner bottom-right">
+            <div id="hudStatusPill" style="display: flex; align-items: center; gap: 6px;">
+                <span class="beacon-dot"></span>
+                <span>SYSTEM ARMED</span>
+            </div>
+            <div style="color: var(--text-muted); font-size: 9px;" id="hudLatencyText">LATENCY: 14MS</div>
+        </div>
+    </div>
+
+    <!-- Thin Scan-Line Laser (Sweeps Vertically on Match) -->
+    <div class="hud-scanline-laser" id="hudScanline"></div>
+
+    <!-- Dynamic Bounding Frame with 4 Independent L-Shaped Corner Brackets -->
+    <div class="hud-tracking-box tracking-active" id="hudTrackingBox">
+        <div class="corner-bracket top-left"></div>
+        <div class="corner-bracket top-right"></div>
+        <div class="corner-bracket bottom-left"></div>
+        <div class="corner-bracket bottom-right"></div>
+
+        <!-- Floating Data Readouts in Mono Green (Positioned Near Bracket) -->
+        <div class="hud-floating-readout" id="hudFloatingReadout">
+            <div class="readout-line muted" id="typewriterLine1">ANALYZING TAXONOMY…</div>
+            <div class="readout-line" id="typewriterLine2" style="display: none;">SPECIES: STANDBY</div>
+            <div class="readout-line" id="typewriterLine3" style="display: none; color: var(--accent-neon); font-weight: 700;">CONFIDENCE: --</div>
+        </div>
+    </div>
+
+    <!-- HUD Action Dock (Bottom Center) -->
+    <div class="hud-controls-dock">
+        <button class="btn-hud-capture" id="hudCaptureBtn" {% if not model_ready %}disabled{% endif %}>
+            <svg width="18" height="18"><use href="#icon-aperture"></use></svg>
+            <span id="captureBtnLabel">SCAN & IDENTIFY</span>
+        </button>
+
+        <button class="btn-hud-secondary" id="simModeToggleBtn" title="Toggle Simulated Wildlife Feed">
+            <span id="simModeBtnText">DEMO SIMULATION</span>
+        </button>
+
+        <button class="btn-hud-secondary" id="audioToggleBtn" title="Toggle Tactical Audio Chirp">
+            <span>AUDIO: ON</span>
+        </button>
+    </div>
+
+    <!-- Post-Capture Bottom Sheet Result Card -->
+    <div class="hud-bottom-sheet" id="hudBottomSheet">
+        <div class="sheet-drag-handle" onclick="closeBottomSheet()"></div>
+        <div class="sheet-content-grid">
+            <div class="sheet-thumb-box">
+                <img id="sheetThumbImg" src="" alt="Captured Target">
+            </div>
+
+            <div>
+                <div style="display: flex; align-items: center; gap: 0.75rem;">
+                    <div class="sheet-species-name" id="sheetSpeciesName">Vulpes vulpes</div>
+                    <span class="badge-rare" id="sheetRareBadge" style="display: none;">
+                        <svg width="12" height="12"><use href="#icon-alert"></use></svg>
+                        RARE TAXA
+                    </span>
+                    <span class="badge-common" id="sheetIucnBadge">IUCN: LC</span>
+                </div>
+                <div class="sheet-scientific" id="sheetScientific">Vulpes vulpes · Carnivora</div>
+                <div style="font-size: 11px; color: var(--text-muted);" id="sheetCaptureMeta">
+                    Captured at 2026-11-10 14:45:00 UTC · Stationary optical trap 01
+                </div>
+            </div>
+
+            <div style="min-width: 140px;">
+                <div style="display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 11px; margin-bottom: 4px;">
+                    <span style="color: var(--text-muted);">CONFIDENCE</span>
+                    <span style="color: var(--accent-neon); font-weight: 700;" id="sheetConfidencePct">98.4%</span>
+                </div>
+                <div class="conf-bar-track">
+                    <div class="conf-bar-fill" id="sheetConfidenceBar" style="width: 98.4%;"></div>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 0.75rem;">
+                <button class="sheet-action-btn" id="sheetLogBtn" onclick="confirmLogSighting()">
+                    LOG THIS SIGHTING
+                </button>
+                <button class="btn-hud-secondary" onclick="closeBottomSheet()" style="border-radius: var(--radius-md);">
+                    DISMISS
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='webcam.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Upload Video · WildEye{% endblock %}
+{% block content %}
+
+<h1>Upload Video Clip</h1>
+<p class="subtitle">Runs motion detection + classification across the clip.</p>
+
+<form method="POST" enctype="multipart/form-data" class="upload-form">
+    <input type="file" name="video" accept="video/*" required {% if not model_ready %}disabled{% endif %}>
+    <button type="submit" {% if not model_ready %}disabled{% endif %}>Process</button>
+</form>
+
+{% if error %}
+    <p class="error-box">{{ error }}</p>
+{% endif %}
+
+{% if results is defined %}
+    <h2>Results for {{ filename }}</h2>
+    {% if results|length == 0 %}
+        <p class="empty-state">No animals detected above the confidence threshold.</p>
+    {% else %}
+        <table class="results-table">
+            <thead><tr><th>Frame</th><th>Species</th><th>Confidence</th></tr></thead>
+            <tbody>
+            {% for r in results %}
+                <tr><td>{{ r.frame }}</td><td>{{ r.species }}</td><td>{{ (r.confidence * 100) | round(1) }}%</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+{% endif %}
+
+{% endblock %}

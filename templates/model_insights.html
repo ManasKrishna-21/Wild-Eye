@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}Model Insights · WildEye Bio-SOC Architecture{% endblock %}
+
+{% block content %}
+<div class="page-wrapper">
+    <div class="page-header">
+        <span class="section-label">Neural Backbone & Edge Benchmarks</span>
+        <h1>Architecture Comparison & Evaluation Telemetry</h1>
+        <p>Quantitative benchmarks comparing candidate architectures, TFLite edge deployment quantization, and Grad-CAM interpretability heatmaps across 90 wildlife classes.</p>
+    </div>
+
+    {% if not has_results %}
+    <div class="glass-panel card-module reticle-corner">
+        <p style="color: var(--text-muted); padding: 1.5rem 0;" class="mono-text">
+            No training experiment results found. Run <code>python -m src.wildeye.models.train</code> to generate benchmarks.
+        </p>
+    </div>
+    {% else %}
+
+    <!-- Architecture Comparison -->
+    <div class="glass-panel card-module reticle-corner" style="margin-bottom: 2rem;">
+        <div class="card-module-header">
+            <div>
+                <span class="section-label">Architecture Evaluation Matrix</span>
+                <div class="card-subtitle">Two-stage transfer learning comparison on the 90-class dataset</div>
+            </div>
+            <div class="mono-text" style="color: var(--accent-neon);">SHIPPED: {{ shipped_architecture.architecture | upper }}</div>
+        </div>
+
+        <table class="tactical-table">
+            <thead>
+                <tr>
+                    <th>Architecture</th>
+                    <th>Total Params</th>
+                    <th>Trainable (Stage 2)</th>
+                    <th>Test Accuracy</th>
+                    <th>Latency (ms)</th>
+                    <th>Size (MB)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in architecture_comparison %}
+                <tr {% if shipped_architecture.architecture == r.architecture %}class="shipped-row"{% endif %}>
+                    <td style="font-weight: 600; color: var(--text-primary);">
+                        {{ r.architecture }}
+                        {% if shipped_architecture.architecture == r.architecture %}
+                        <span class="badge-common" style="margin-left: 6px;">SHIPPED</span>
+                        {% endif %}
+                    </td>
+                    <td class="mono-text">{{ "{:,}".format(r.total_params) }}</td>
+                    <td class="mono-text">{{ "{:,}".format(r.trainable_params_stage2) }}</td>
+                    <td class="mono-text" style="color: var(--accent-neon); font-weight: 700;">{{ (r.test_accuracy * 100) | round(2) }}%</td>
+                    <td class="mono-text">{{ r.inference_latency_ms | round(1) }} ms</td>
+                    <td class="mono-text">{{ r.model_file_size_mb | round(1) }} MB</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        {% if shipped_architecture.ship_reason %}
+        <div style="margin-top: 1.25rem; padding: 0.75rem 1rem; background: rgba(57, 255, 136, 0.06); border-left: 3px solid var(--accent-neon); border-radius: 0 var(--radius-sm) var(--radius-sm) 0;">
+            <span class="mono-text" style="color: var(--accent-neon); font-size: 11px;">SELECTION RATIONALE:</span>
+            <span style="color: var(--text-primary); font-size: 12px; margin-left: 6px;">{{ shipped_architecture.ship_reason }}</span>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Evaluation Metrics Cards -->
+    {% if evaluation %}
+    <div class="stats-grid-row" style="margin-bottom: 2rem;">
+        <div class="glass-panel stat-metric-card reticle-corner">
+            <div class="stat-card-header">
+                <span class="section-label">Test Accuracy</span>
+                <span class="stat-trend-badge positive">TOP-1</span>
+            </div>
+            <div class="stat-number-wrapper">
+                <span class="stat-number">{{ (evaluation.accuracy * 100) | round(1) }}</span>
+                <span class="stat-unit">%</span>
+            </div>
+            <div class="stat-subtext mono-text">Evaluated on held-out test split</div>
+        </div>
+
+        <div class="glass-panel stat-metric-card reticle-corner">
+            <div class="stat-card-header">
+                <span class="section-label">Macro F1</span>
+                <span class="stat-trend-badge positive">BALANCED</span>
+            </div>
+            <div class="stat-number-wrapper">
+                <span class="stat-number">{{ (evaluation.macro_f1 * 100) | round(1) }}</span>
+                <span class="stat-unit">%</span>
+            </div>
+            <div class="stat-subtext mono-text">Unweighted across all 90 taxa</div>
+        </div>
+
+        <div class="glass-panel stat-metric-card reticle-corner">
+            <div class="stat-card-header">
+                <span class="section-label">Macro ROC-AUC</span>
+                <span class="stat-trend-badge positive">DISCRIMINATION</span>
+            </div>
+            <div class="stat-number-wrapper">
+                <span class="stat-number">{{ (evaluation.macro_roc_auc * 100) | round(1) }}</span>
+                <span class="stat-unit">%</span>
+            </div>
+            <div class="stat-subtext mono-text">Area under ROC curve</div>
+        </div>
+
+        <div class="glass-panel stat-metric-card reticle-corner">
+            <div class="stat-card-header">
+                <span class="section-label">Macro PR-AUC</span>
+                <span class="stat-trend-badge positive">IMBALANCE HONEST</span>
+            </div>
+            <div class="stat-number-wrapper">
+                <span class="stat-number">{{ (evaluation.macro_pr_auc * 100) | round(1) }}</span>
+                <span class="stat-unit">%</span>
+            </div>
+            <div class="stat-subtext mono-text">Precision-Recall AUC benchmark</div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Edge Deployment TFLite Benchmarks -->
+    {% if deployment_benchmark %}
+    <div class="glass-panel card-module reticle-corner" style="margin-bottom: 2rem;">
+        <div class="card-module-header">
+            <div>
+                <span class="section-label">Edge Quantization Benchmarks (TFLite)</span>
+                <div class="card-subtitle">Inference latency and memory footprint on low-power edge nodes</div>
+            </div>
+            <div class="mono-text" style="color: var(--accent-neon);">TARGET: RASPBERRY PI / CORAL TPU</div>
+        </div>
+
+        <table class="tactical-table">
+            <thead>
+                <tr>
+                    <th>Quantization Scheme</th>
+                    <th>Model Size (MB)</th>
+                    <th>Compression</th>
+                    <th>Inference Latency (ms)</th>
+                    <th>Speedup</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in deployment_benchmark %}
+                <tr>
+                    <td style="font-weight: 600; color: var(--text-primary);">{{ b.name }}</td>
+                    <td class="mono-text">{{ b.size_mb | round(2) }} MB</td>
+                    <td class="mono-text" style="color: var(--accent-neon);">{{ b.compression_ratio | round(1) }}x</td>
+                    <td class="mono-text">{{ b.latency_ms | round(1) }} ms</td>
+                    <td class="mono-text" style="color: var(--accent-neon);">{{ b.speedup | round(1) }}x</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    <!-- Grad-CAM Interpretability Gallery -->
+    {% if gradcam_manifest %}
+    <div class="glass-panel card-module reticle-corner">
+        <div class="card-module-header">
+            <div>
+                <span class="section-label">Grad-CAM Visual Explanations</span>
+                <div class="card-subtitle">Saliency heatmaps highlighting spatial regions driving taxonomy classification</div>
+            </div>
+            <div class="mono-text" style="color: var(--accent-neon);">{{ gradcam_manifest | length }} SAMPLES VISUALIZED</div>
+        </div>
+
+        <div class="gradcam-grid">
+            {% for item in gradcam_manifest %}
+            <div class="gradcam-item">
+                <img src="/static/gradcam_samples/{{ item.image_file }}" alt="{{ item.species }}">
+                <div style="font-weight: 600; color: var(--text-primary); margin-bottom: 2px;">{{ item.species.title() }}</div>
+                <div class="mono-text" style="color: var(--accent-neon); font-size: 10px;">PREDICTED: {{ item.predicted }} ({{ (item.confidence * 100) | round(1) }}%)</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% endif %}
+</div>
+{% endblock %}

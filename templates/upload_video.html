@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Upload Video Clip · WildEye Tactical Bio-Telemetry{% endblock %}
+
+{% block content %}
+<div class="page-wrapper">
+    <div class="page-header">
+        <span class="section-label">Field Station Ingestion</span>
+        <h1>Video Motion Analysis & Classification</h1>
+        <p>Upload field camera trap footage. WildEye runs background subtraction motion detection and classifies candidate bounding crops against the 90-class species model.</p>
+    </div>
+
+    <!-- Upload Glass Panel -->
+    <div class="glass-panel card-module reticle-corner" style="margin-bottom: 2rem;">
+        <form method="POST" enctype="multipart/form-data" id="uploadForm">
+            <div class="upload-drop-zone" onclick="document.getElementById('videoFileInput').click()">
+                <svg class="upload-icon"><use href="#icon-video"></use></svg>
+                <h3 style="margin-bottom: 0.5rem; color: var(--text-primary);">Select or Drag Video Clip</h3>
+                <p style="color: var(--text-muted); font-size: 12px; margin-bottom: 1.25rem;">Supports MP4, AVI, MOV footage from IR camera traps & survey drones</p>
+                
+                <input type="file" 
+                       id="videoFileInput" 
+                       name="video" 
+                       accept="video/*" 
+                       required 
+                       style="display: none;" 
+                       onchange="updateFileName(this)"
+                       {% if not model_ready %}disabled{% endif %}>
+
+                <div id="selectedFileName" class="mono-text" style="color: var(--accent-neon); margin-bottom: 1rem; display: none;"></div>
+
+                <button type="submit" class="btn-tactical" id="processBtn" {% if not model_ready %}disabled{% endif %}>
+                    <svg><use href="#icon-aperture"></use></svg>
+                    <span>ANALYZE MOTION & TAXA</span>
+                </button>
+            </div>
+        </form>
+    </div>
+
+    {% if error %}
+    <div class="banner-warning" style="margin-bottom: 1.5rem; border-radius: var(--radius-md);">
+        <svg width="18" height="18"><use href="#icon-alert"></use></svg>
+        <span>{{ error }}</span>
+    </div>
+    {% endif %}
+
+    {% if results is defined %}
+    <div class="glass-panel card-module reticle-corner">
+        <div class="card-module-header">
+            <div>
+                <span class="section-label">Telemetry Results · {{ filename }}</span>
+                <div class="card-subtitle">Detected occurrences meeting the confidence threshold</div>
+            </div>
+            <div class="mono-text" style="color: var(--accent-neon);">{{ results | length }} TARGETS FLAGGED</div>
+        </div>
+
+        {% if results | length == 0 %}
+        <p style="color: var(--text-muted); padding: 1.5rem 0;" class="mono-text">No animal motion crops met the confidence threshold for this clip.</p>
+        {% else %}
+        <table class="tactical-table">
+            <thead>
+                <tr>
+                    <th>Frame #</th>
+                    <th>Identified Taxa</th>
+                    <th>Binomial Taxonomy</th>
+                    <th>Status</th>
+                    <th>Confidence</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in results %}
+                <tr>
+                    <td class="mono-text" style="color: var(--accent-neon);">#{{ r.frame }}</td>
+                    <td style="font-weight: 600; color: var(--text-primary);">{{ r.species.title() }}</td>
+                    <td style="font-style: italic; color: var(--text-muted);">{{ r.scientific }}</td>
+                    <td>
+                        {% if r.rare %}
+                        <span class="badge-rare">
+                            <svg width="11" height="11"><use href="#icon-alert"></use></svg>
+                            {{ r.status }} · RARE
+                        </span>
+                        {% else %}
+                        <span class="badge-common">IUCN: {{ r.status }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="mono-text" style="color: var(--accent-neon); font-weight: 700;">
+                        {{ (r.confidence * 100) | round(1) }}%
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+
+<script>
+function updateFileName(input) {
+    const fileLabel = document.getElementById('selectedFileName');
+    if (input.files && input.files[0]) {
+        fileLabel.textContent = `SELECTED FOOTAGE: ${input.files[0].name} (${(input.files[0].size / 1024 / 1024).toFixed(1)} MB)`;
+        fileLabel.style.display = 'block';
+    }
+}
+</script>
+{% endblock %}

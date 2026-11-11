@@ -1,0 +1,41 @@
+# Trained model artifacts -- large binaries, never commit. Share via a
+# release asset or a download link in README.md instead.
+models/*.keras
+models/*.tflite
+models/class_names.json
+
+# Dataset -- download it with src/wildeye/data/prepare.py, don't commit it.
+data/animals/
+data/*.zip
+data/dataset_split/
+data/DATASET_CARD.md
+
+# Generated at runtime, user/session-specific.
+webcam_captures/*.jpg
+logs/*.csv
+test_clips/*
+!test_clips/.gitkeep
+experiments/results.json
+static/gradcam_samples/*.png
+static/gradcam_samples/gradcam_manifest.json
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+.venv/
+venv/
+
+# Kaggle credentials -- never commit, even accidentally placed in-repo.
+kaggle.json
+.kaggle/
+
+# Editor / OS
+.vscode/
+.DS_Store
+
+# Jupyter
+.ipynb_checkpoints/
+
+node_modules/

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}WildEye{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <nav class="topnav">
+        <div class="brand">WildEye</div>
+        <div class="links">
+            <a href="/">Dashboard</a>
+            <a href="/live">Live Capture</a>
+            <a href="/upload">Upload Video</a>
+            <a href="/model-insights">Model Insights</a>
+            <a href="/model-card">Model Card</a>
+        </div>
+    </nav>
+    {% if model_ready is defined and not model_ready %}
+    <div class="banner-warning">
+        No trained model found yet. Run <code>python -m src.wildeye.models.train</code> to train and ship a
+        classifier before using detection features.
+    </div>
+    {% endif %}
+    <main class="container">
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

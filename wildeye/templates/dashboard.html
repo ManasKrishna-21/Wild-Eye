@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · WildEye{% endblock %}
+{% block content %}
+
+<h1>Wildlife Detection Dashboard</h1>
+
+{% if not has_data %}
+    <p class="empty-state">No detections logged yet. Try <a href="/live">Live Capture</a> or
+       <a href="/upload">Upload Video</a>.</p>
+{% else %}
+
+<div class="stats-grid">
+    <div class="stat-card"><span>{{ total_detections }}</span><label>Total detections</label></div>
+    <div class="stat-card"><span>{{ unique_species }}</span><label>Species detected</label></div>
+    <div class="stat-card"><span>{{ avg_confidence }}%</span><label>Avg. confidence</label></div>
+</div>
+
+<div class="chart-card"><canvas id="speciesChart"></canvas></div>
+<div class="chart-card"><canvas id="timeChart"></canvas></div>
+<div class="chart-card"><canvas id="sourceChart"></canvas></div>
+
+<script>
+new Chart(document.getElementById('speciesChart'), {
+    type: 'bar',
+    data: {
+        labels: {{ species_labels | tojson }},
+        datasets: [{ label: 'Detections', data: {{ species_values | tojson }}, backgroundColor: '#3f7f6f' }]
+    },
+    options: {
+        indexAxis: 'y',
+        plugins: { title: { display: true, text: 'Detections by species' }, legend: { display: false } }
+    }
+});
+
+new Chart(document.getElementById('timeChart'), {
+    type: 'line',
+    data: {
+        labels: {{ daily_labels | tojson }},
+        datasets: [{ label: 'Detections', data: {{ daily_values | tojson }}, borderColor: '#2d6a4f', tension: 0.2 }]
+    },
+    options: { plugins: { title: { display: true, text: 'Detections over time' } } }
+});
+
+new Chart(document.getElementById('sourceChart'), {
+    type: 'pie',
+    data: {
+        labels: {{ source_labels | tojson }},
+        datasets: [{ data: {{ source_values | tojson }}, backgroundColor: ['#e07a5f', '#81b29a', '#f2cc8f'] }]
+    },
+    options: { plugins: { title: { display: true, text: 'Detections by source' } } }
+});
+</script>
+
+{% endif %}
+{% endblock %}

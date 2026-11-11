@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Model Card · WildEye Bio-SOC Architecture{% endblock %}
+
+{% block content %}
+<div class="page-wrapper">
+    <div class="page-header">
+        <span class="section-label">Documentation & Biosphere Governance</span>
+        <h1>WildEye Model Card & Ethics Dossier</h1>
+        <p>Comprehensive system architecture, training data taxonomy, evaluation boundaries, environmental considerations, and intended field use.</p>
+    </div>
+
+    <div class="glass-panel model-card-doc reticle-corner">
+        {% if content_html %}
+            {{ content_html | safe }}
+        {% else %}
+            <h2>Model Card Under Formulation</h2>
+            <p class="mono-text" style="color: var(--text-muted);">
+                MODEL_CARD.md is currently being compiled from training outputs.
+            </p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

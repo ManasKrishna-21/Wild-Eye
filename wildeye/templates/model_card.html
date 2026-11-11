@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Model Card · WildEye{% endblock %}
+{% block content %}
+
+<article class="model-card">
+{% if content_html %}
+    {{ content_html | safe }}
+{% else %}
+    <h1>Model Card</h1>
+    <p class="empty-state">MODEL_CARD.md has not been generated yet. Fill it in once training and evaluation
+       (Sections 5-6 of the build spec) have produced real numbers to report.</p>
+{% endif %}
+</article>
+
+{% endblock %}

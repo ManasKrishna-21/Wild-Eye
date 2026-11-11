@@ -1,0 +1,688 @@
+{% extends "base.html" %}
+{% block title %}SOC Dashboard · WildEye Field Telemetry{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+
+    <!-- ====================================================================
+         Module 1: Header Stat Row (4 Compact Cards with Count-Up Numbers)
+         ==================================================================== -->
+    <div class="stats-grid-row">
+        <!-- Total Sightings Card -->
+        <div class="glass-panel stat-metric-card reticle-corner">
+            <div class="stat-card-header">
+                <span class="section-label">Total Sightings</span>
+                <span class="stat-trend-badge positive">▲ +14.2%</span>
+            </div>
+            <div class="stat-number-wrapper">
+                <span class="stat-number count-up" data-target="{{ total_detections }}">0</span>
+                <span class="stat-unit">LOGS</span>
+            </div>
+            <div class="stat-subtext mono-text">Telemetry verified across 6 sensor nodes</div>
+        </div>
+
+        <!-- Species Identified Card -->
+        <div class="glass-panel stat-metric-card reticle-corner">
+            <div class="stat-card-header">
+                <span class="section-label">Species Identified</span>
+                <span class="stat-trend-badge positive">▲ +3 NEW</span>
+            </div>
+            <div class="stat-number-wrapper">
+                <span class="stat-number count-up" data-target="{{ unique_species }}">0</span>
+                <span class="stat-unit">/ 90 TAXA</span>
+            </div>
+            <div class="stat-subtext mono-text">Biosphere species catalog coverage</div>
+        </div>
+
+        <!-- Active Sensors Card -->
+        <div class="glass-panel stat-metric-card reticle-corner">
+            <div class="stat-card-header">
+                <span class="section-label">Active Sensors</span>
+                <span class="stat-trend-badge positive">● 100% ONLINE</span>
+            </div>
+            <div class="stat-number-wrapper">
+                <span class="stat-number count-up" data-target="{{ active_sensors }}">0</span>
+                <span class="stat-unit">/ 6 NODES</span>
+            </div>
+            <div class="stat-subtext mono-text">Latency 18ms · Optical + IR active</div>
+        </div>
+
+        <!-- Average Confidence Card -->
+        <div class="glass-panel stat-metric-card reticle-corner">
+            <div class="stat-card-header">
+                <span class="section-label">Avg. Confidence</span>
+                <span class="stat-trend-badge positive">▲ +2.4%</span>
+            </div>
+            <div class="stat-number-wrapper">
+                <span class="stat-number count-up-float" data-target="{{ avg_confidence }}">0.0</span>
+                <span class="stat-unit">% MATCH</span>
+            </div>
+            <div class="stat-subtext mono-text">Threshold: &ge; 70.0% validation gate</div>
+        </div>
+    </div>
+
+    <!-- ====================================================================
+         Module 7: Field Activity Calendar (Week Strip with Segmented Bars)
+         ==================================================================== -->
+    <div class="glass-panel activity-calendar-widget">
+        <div class="calendar-header-row">
+            <div>
+                <span class="section-label">Field Activity Calendar · Capture Volume Strip</span>
+                <div class="card-subtitle">Select any day column to filter detection logs and geospatial occurrences</div>
+            </div>
+            <div class="calendar-meta">
+                <span class="mono-text">RANGE: LAST 7 CYCLES</span>
+            </div>
+        </div>
+
+        <div class="week-strip-grid" id="weekStrip">
+            {% for day in calendar_week %}
+            <div class="calendar-day-cell {% if day.is_today %}active-day{% endif %}" 
+                 data-date="{{ day.date_iso }}" 
+                 onclick="filterFeedByDay('{{ day.date_iso }}', this)">
+                <span class="day-label-abbr">{{ day.day_name }}</span>
+                <span class="day-number">{{ day.day_number }}</span>
+                
+                <!-- 5-level segmented bar stack -->
+                <div class="segmented-bars-stack">
+                    <div class="seg-bar {% if day.active_bars >= 1 %}lit{% endif %}"></div>
+                    <div class="seg-bar {% if day.active_bars >= 2 %}lit{% endif %}"></div>
+                    <div class="seg-bar {% if day.active_bars >= 3 %}lit{% endif %}"></div>
+                    <div class="seg-bar {% if day.active_bars >= 4 %}lit{% endif %}"></div>
+                    <div class="seg-bar {% if day.active_bars >= 5 %}lit{% endif %}"></div>
+                </div>
+
+                <span class="day-count-badge">{{ day.count }} CAP</span>
+                {% if day.has_rare %}
+                <span class="day-alert-pip" title="Rare / endangered taxa flagged this cycle"></span>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- ====================================================================
+         Module 4: Biodiversity Milestones (Circular Progress Rings Row)
+         ==================================================================== -->
+    <div class="glass-panel milestones-widget">
+        <div class="card-module-header">
+            <div>
+                <span class="section-label">Biodiversity Milestones · Season Progression</span>
+                <div class="card-subtitle">Real-time target tracking against monitored wildlife biodiversity indexes</div>
+            </div>
+            <div class="card-subtitle mono-text">SURVEY SECTOR 04</div>
+        </div>
+
+        <div class="milestones-ring-row">
+            {% for m in milestones %}
+            <div class="milestone-item">
+                <div class="ring-visual-container">
+                    <svg class="ring-svg" viewBox="0 0 100 100">
+                        <circle class="ring-track" cx="50" cy="50" r="45"></circle>
+                        <circle class="ring-fill {% if m.color == '#FFB020' %}amber-ring{% endif %}" 
+                                id="ring-{{ m.id }}" 
+                                cx="50" cy="50" r="45"
+                                data-pct="{{ m.percent }}"
+                                stroke="{{ m.color }}"></circle>
+                    </svg>
+                    <div class="ring-center-content">
+                        <span class="ring-percent">{{ m.percent }}%</span>
+                        <span class="ring-ratio">{{ m.current }}/{{ m.total }}</span>
+                    </div>
+                </div>
+                <div class="milestone-title">{{ m.title }}</div>
+                <div class="milestone-status">{{ m.current }} {{ m.unit }} recorded</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- ====================================================================
+         Dashboard Main Grid: Line Chart (Volume Trend) & Radar (Species Distribution)
+         ==================================================================== -->
+    <div class="dashboard-main-grid">
+        <!-- Module 5: Detection Volume Trend (Line Chart with Left-to-Right Draw) -->
+        <div class="glass-panel card-module reticle-corner">
+            <div class="card-module-header">
+                <div>
+                    <span class="section-label">Detection Volume Trend</span>
+                    <div class="card-subtitle">Hourly and daily ingress of motion-verified wildlife captures</div>
+                </div>
+                <div class="mono-text" style="font-size: 11px; color: var(--accent-neon);">LIVE STREAM ACTIVE</div>
+            </div>
+            <div style="position: relative; height: 280px; width: 100%;">
+                <canvas id="detectionTrendChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Module 2: Species Distribution (Radar / Spider Chart) -->
+        <div class="glass-panel card-module reticle-corner">
+            <div class="card-module-header">
+                <div>
+                    <span class="section-label">Taxonomic Distribution</span>
+                    <div class="card-subtitle">Radar survey across dominant biological orders</div>
+                </div>
+                <div class="card-subtitle mono-text" style="color: var(--accent-neon);">7 PRIMARY TAXA</div>
+            </div>
+            <div style="position: relative; height: 280px; width: 100%;">
+                <canvas id="speciesRadarChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- ====================================================================
+         Dashboard Sub Grid: Geographic Sighting Heatmap & Recent Detections Feed
+         ==================================================================== -->
+    <div class="dashboard-main-grid">
+        <!-- Module 3: Sighting Heatmap (Geographic Field Map) -->
+        <div class="glass-panel card-module reticle-corner">
+            <div class="card-module-header">
+                <div>
+                    <span class="section-label">Sighting Heatmap & Grid Telemetry</span>
+                    <div class="card-subtitle">Geographic density distribution with live radar telemetry beacon</div>
+                </div>
+                <div class="mono-text" style="font-size: 11px; color: var(--accent-neon);">COORDINATES: -02°20'S 34°50'E</div>
+            </div>
+
+            <div class="heatmap-canvas-container" id="geoHeatmap">
+                <div class="map-topography-grid"></div>
+
+                <!-- Sector Labels -->
+                <span class="map-sector-label" style="top: 15px; left: 20px;">GRID-SEC-01 // RIDGE NORTH</span>
+                <span class="map-sector-label" style="top: 15px; right: 20px;">GRID-SEC-03 // CANOPY OUTPOST</span>
+                <span class="map-sector-label" style="bottom: 45px; left: 20px;">GRID-SEC-07 // ACACIA CORE</span>
+                <span class="map-sector-label" style="bottom: 45px; right: 20px;">GRID-SEC-09 // DELTA OASIS</span>
+
+                <!-- Field Sensor Nodes with Radar Beacon Rings -->
+                {% for node in heatmap_sensors %}
+                {% set top_pos = 25 + (loop.index0 * 13) % 55 %}
+                {% set left_pos = 18 + (loop.index0 * 16) % 65 %}
+                <div class="sensor-beacon-node" 
+                     style="top: {{ top_pos }}%; left: {{ left_pos }}%;" 
+                     title="{{ node.name }} ({{ node.sightings }} detections)">
+                    
+                    <div class="beacon-core-dot {% if node.has_rare %}amber-beacon{% endif %}"></div>
+                    
+                    {% if node.is_latest %}
+                    <!-- Pulsing Radar Beacon for the most recent sighting -->
+                    <div class="beacon-pulse-ring {% if node.has_rare %}amber-ring{% endif %}"></div>
+                    <div class="beacon-pulse-ring" style="animation-delay: 1.2s;"></div>
+                    {% endif %}
+
+                    <!-- Hover Telemetry Tooltip -->
+                    <div class="sensor-hover-tooltip">
+                        <div class="tooltip-station-name">{{ node.name }}</div>
+                        <div class="tooltip-telemetry">{{ node.sector }} · {{ node.elevation }}</div>
+                        <div class="tooltip-telemetry">SIGHTINGS: {{ node.sightings }} · LAST: {{ node.last_seen }}</div>
+                    </div>
+                </div>
+                {% endfor %}
+
+                <!-- Bottom Telemetry HUD Bar on Map -->
+                <div class="map-status-overlay">
+                    <span class="beacon-dot"></span>
+                    <span>RADAR BEACON: SECTOR 04 RIVER BASIN</span>
+                    <span style="color: var(--accent-neon);">ELEV: 1,520M</span>
+                    <span>INTENSITY: EMERALD&rarr;AMBER</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Module 6: Recent Detections Feed (Scrollable List with Taxonomy & Rare Flags) -->
+        <div class="glass-panel card-module reticle-corner">
+            <div class="card-module-header">
+                <div>
+                    <span class="section-label">Recent Detections Feed</span>
+                    <div class="card-subtitle">Live chronological event stream from camera traps & video feeds</div>
+                </div>
+
+                <div class="feed-header-controls">
+                    <input type="text" 
+                           id="speciesFilterInput" 
+                           class="feed-filter-input" 
+                           placeholder="Filter taxa…" 
+                           oninput="filterFeedByText(this.value)">
+                </div>
+            </div>
+
+            <!-- Scrollable List of Detections -->
+            <div class="feed-scroll-container" id="detectionsFeed">
+                {% for d in recent_detections %}
+                <div class="feed-row-card {% if d.rare %}rare-flagged{% endif %}" 
+                     data-date="{{ d.date_iso }}"
+                     data-species="{{ d.species }}"
+                     data-json='{{ d | tojson }}'
+                     onclick="openDetectionModal(this)">
+                    
+                    <!-- Visual Thumbnail -->
+                    <div class="feed-thumb-container">
+                        {% if d.image_url %}
+                        <img src="{{ d.image_url }}" alt="{{ d.species }}" class="feed-thumb-img" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                        <svg class="feed-thumb-glyph" width="22" height="22" style="display:none;"><use href="#icon-paw"></use></svg>
+                        {% else %}
+                        <svg class="feed-thumb-glyph" width="22" height="22"><use href="#icon-paw"></use></svg>
+                        {% endif %}
+                    </div>
+
+                    <!-- Species Name & Scientific Taxonomy -->
+                    <div class="feed-species-col">
+                        <div class="species-title">
+                            <span>{{ d.display_name }}</span>
+                            {% if d.rare %}
+                            <span class="badge-rare" title="Rare / Vulnerable / Endangered Taxa">
+                                <svg width="11" height="11"><use href="#icon-alert"></use></svg>
+                                {{ d.status }}
+                            </span>
+                            {% endif %}
+                        </div>
+                        <span class="scientific-name">{{ d.scientific }} · {{ d.order }}</span>
+                    </div>
+
+                    <!-- Confidence Bar & Score -->
+                    <div class="feed-confidence-col">
+                        <div class="conf-meta-row">
+                            <span style="color: var(--text-muted); font-size: 10px;">MATCH</span>
+                            <span style="color: var(--accent-neon); font-weight: 600;">{{ d.confidence }}%</span>
+                        </div>
+                        <div class="conf-bar-track">
+                            <div class="conf-bar-fill" style="width: {{ d.confidence }}%;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Timestamp in JetBrains Mono -->
+                    <div class="feed-time-col">
+                        <span class="time-mono">{{ d.timestamp.split(' ')[1] }}</span>
+                        <span class="time-rel">{{ d.relative_time }}</span>
+                    </div>
+
+                    <!-- Status Pill -->
+                    <div class="feed-badge-col">
+                        {% if d.rare %}
+                        <span class="badge-rare">RARE</span>
+                        {% else %}
+                        <span class="badge-common">LOGGED</span>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- ========================================================================
+     Shared-Element Expansion / Telemetry Detail Modal
+     ======================================================================== -->
+<div class="modal-backdrop" id="detailModalBackdrop" onclick="closeDetectionModal(event)">
+    <div class="modal-detail-card" onclick="event.stopPropagation()">
+        <div class="modal-header-banner">
+            <div>
+                <span class="section-label">Field Sighting Telemetry Dossier</span>
+                <h2 id="modalSpeciesName" style="font-size: 1.4rem; color: var(--text-primary); margin-top: 0.2rem;">Panthera Leo</h2>
+                <div id="modalScientificName" style="font-style: italic; color: var(--text-muted); font-size: 12px;">Panthera leo · Carnivora</div>
+            </div>
+            <button class="modal-close-btn" onclick="closeDetectionModal()" aria-label="Close modal">✕</button>
+        </div>
+
+        <div class="modal-body">
+            <div style="display: flex; gap: 1.5rem; align-items: center;">
+                <div id="modalThumbWrapper" style="width: 120px; height: 120px; border-radius: 8px; border: 1px solid var(--border-glass); overflow: hidden; background: #000; flex-shrink: 0; display: flex; align-items: center; justify-content: center;">
+                    <img id="modalThumbImg" src="" alt="Capture" style="width: 100%; height: 100%; object-fit: cover;">
+                </div>
+
+                <div style="flex: 1;">
+                    <div style="display: flex; gap: 0.5rem; margin-bottom: 0.75rem;">
+                        <span id="modalRareBadge" class="badge-rare">RARE TAXA</span>
+                        <span id="modalIucnBadge" class="badge-common">IUCN: VU</span>
+                    </div>
+
+                    <div style="margin-bottom: 0.5rem;">
+                        <div style="display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 12px; margin-bottom: 4px;">
+                            <span style="color: var(--text-muted);">AI CONFIDENCE</span>
+                            <span id="modalConfidenceVal" style="color: var(--accent-neon); font-weight: 700;">99.8%</span>
+                        </div>
+                        <div class="conf-bar-track" style="height: 6px;">
+                            <div id="modalConfidenceBar" class="conf-bar-fill" style="width: 99.8%;"></div>
+                        </div>
+                    </div>
+
+                    <div style="font-size: 11px; color: var(--text-muted); line-height: 1.4;" id="modalTaxonDesc">
+                        Specimen classified via MobileNetV2 / EfficientNetB0 edge inference backbone with focal-loss calibration.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Telemetry Attributes Grid -->
+            <div class="modal-telemetry-grid">
+                <div class="telemetry-item">
+                    <label>Event Identifier</label>
+                    <value id="modalEventId">DET-0042</value>
+                </div>
+                <div class="telemetry-item">
+                    <label>Observation Timestamp</label>
+                    <value id="modalTimestamp">2026-11-10 14:39:34 UTC</value>
+                </div>
+                <div class="telemetry-item">
+                    <label>Capture Sensor Station</label>
+                    <value id="modalSensorStation">Mara River Basin (Station 01)</value>
+                </div>
+                <div class="telemetry-item">
+                    <label>Geo Sector & Coordinates</label>
+                    <value id="modalCoordinates">Sector 04 · 02.332°S, 34.834°E</value>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+/* ==========================================================================
+   Dashboard Load Sequence & Orchestration
+   Skeleton -> Stats Count Up (ease-out ~800ms) -> Circular Rings Sweep -> Charts Draw In
+   ========================================================================== */
+
+document.addEventListener("DOMContentLoaded", () => {
+    // 1. Stats Count Up Animation
+    animateCountUps();
+
+    // 2. Animate Circular Milestone Rings
+    animateMilestoneRings();
+
+    // 3. Initialize Radar and Line Charts with glowing theme
+    initDetectionTrendChart();
+    initSpeciesRadarChart();
+});
+
+// Count Up Numbers Animation
+function animateCountUps() {
+    const duration = 800;
+    const start = performance.now();
+
+    const intCounters = document.querySelectorAll('.count-up');
+    const floatCounters = document.querySelectorAll('.count-up-float');
+
+    function step(timestamp) {
+        const progress = Math.min((timestamp - start) / duration, 1);
+        const easeOut = 1 - Math.pow(1 - progress, 3); // cubic ease-out
+
+        intCounters.forEach(el => {
+            const target = parseInt(el.getAttribute('data-target') || '0', 10);
+            el.textContent = Math.round(target * easeOut);
+        });
+
+        floatCounters.forEach(el => {
+            const target = parseFloat(el.getAttribute('data-target') || '0.0');
+            el.textContent = (target * easeOut).toFixed(1);
+        });
+
+        if (progress < 1) {
+            requestAnimationFrame(step);
+        }
+    }
+
+    requestAnimationFrame(step);
+}
+
+// Animate Circular Progress Rings
+function animateMilestoneRings() {
+    const circumference = 2 * Math.PI * 45; // ~282.74px
+    const rings = document.querySelectorAll('.ring-fill');
+
+    rings.forEach((ring, index) => {
+        const pct = parseFloat(ring.getAttribute('data-pct') || '0');
+        const offset = circumference - (pct / 100) * circumference;
+
+        // Stagger ring sweeps slightly
+        setTimeout(() => {
+            ring.style.strokeDashoffset = offset;
+        }, index * 80 + 200);
+    });
+}
+
+// Module 5: Detection Volume Trend Line Chart
+function initDetectionTrendChart() {
+    const ctx = document.getElementById('detectionTrendChart');
+    if (!ctx) return;
+
+    const labels = {{ trend_labels | tojson }};
+    const dataValues = {{ trend_values | tojson }};
+
+    const gradient = ctx.getContext('2d').createLinearGradient(0, 0, 0, 260);
+    gradient.addColorStop(0, 'rgba(57, 255, 136, 0.35)');
+    gradient.addColorStop(0.7, 'rgba(15, 107, 74, 0.1)');
+    gradient.addColorStop(1, 'rgba(10, 13, 11, 0.0)');
+
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Detections',
+                data: dataValues,
+                borderColor: '#39FF88',
+                borderWidth: 2.2,
+                backgroundColor: gradient,
+                fill: true,
+                tension: 0.35,
+                pointBackgroundColor: '#0A0D0B',
+                pointBorderColor: '#39FF88',
+                pointBorderWidth: 2,
+                pointRadius: 4,
+                pointHoverRadius: 6,
+                pointHoverBackgroundColor: '#39FF88',
+                pointHoverBorderColor: '#E8F5EE',
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: {
+                duration: 900,
+                easing: 'easeOutQuart'
+            },
+            interaction: {
+                mode: 'index',
+                intersect: false,
+            },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: 'rgba(14, 18, 15, 0.95)',
+                    borderColor: 'rgba(57, 255, 136, 0.35)',
+                    borderWidth: 1,
+                    titleColor: '#E8F5EE',
+                    bodyColor: '#39FF88',
+                    padding: 10,
+                    titleFont: { family: 'JetBrains Mono', size: 12, weight: '600' },
+                    bodyFont: { family: 'JetBrains Mono', size: 12 },
+                    callbacks: {
+                        label: function(context) {
+                            return `New Detection: ${context.parsed.y}, +12% vs last week`;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    grid: { color: 'rgba(57, 255, 136, 0.05)' },
+                    ticks: {
+                        color: '#7A9087',
+                        font: { family: 'JetBrains Mono', size: 10 }
+                    }
+                },
+                y: {
+                    grid: { color: 'rgba(57, 255, 136, 0.05)' },
+                    ticks: {
+                        color: '#7A9087',
+                        font: { family: 'JetBrains Mono', size: 10 }
+                    },
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+}
+
+// Module 2: Species Distribution Radar Chart
+function initSpeciesRadarChart() {
+    const ctx = document.getElementById('speciesRadarChart');
+    if (!ctx) return;
+
+    const radarLabels = {{ radar_labels | tojson }};
+    const radarData = {{ radar_values | tojson }};
+    const baselineData = {{ radar_baseline | tojson }};
+
+    new Chart(ctx, {
+        type: 'radar',
+        data: {
+            labels: radarLabels,
+            datasets: [
+                {
+                    label: 'Current Ingress',
+                    data: radarData,
+                    borderColor: '#39FF88',
+                    backgroundColor: 'rgba(57, 255, 136, 0.22)',
+                    borderWidth: 2,
+                    pointBackgroundColor: '#39FF88',
+                    pointBorderColor: '#0A0D0B',
+                    pointRadius: 3,
+                    pointHoverRadius: 5
+                },
+                {
+                    label: 'Seasonal Baseline',
+                    data: baselineData,
+                    borderColor: '#0F6B4A',
+                    backgroundColor: 'rgba(15, 107, 74, 0.12)',
+                    borderWidth: 1.5,
+                    borderDash: [4, 4],
+                    pointRadius: 0
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: {
+                duration: 1000,
+                easing: 'easeOutCubic'
+            },
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: {
+                        color: '#7A9087',
+                        font: { family: 'Inter', size: 10, weight: '500' },
+                        boxWidth: 12,
+                        padding: 12
+                    }
+                },
+                tooltip: {
+                    backgroundColor: 'rgba(14, 18, 15, 0.95)',
+                    borderColor: 'rgba(57, 255, 136, 0.35)',
+                    borderWidth: 1,
+                    titleColor: '#E8F5EE',
+                    bodyColor: '#39FF88',
+                    titleFont: { family: 'JetBrains Mono', size: 11 },
+                    bodyFont: { family: 'JetBrains Mono', size: 11 }
+                }
+            },
+            scales: {
+                r: {
+                    angleLines: { color: 'rgba(57, 255, 136, 0.12)' },
+                    grid: { color: 'rgba(57, 255, 136, 0.08)' },
+                    pointLabels: {
+                        color: '#7A9087',
+                        font: { family: 'Inter', size: 10, weight: '600' }
+                    },
+                    ticks: {
+                        display: false,
+                        backdropColor: 'transparent'
+                    }
+                }
+            }
+        }
+    });
+}
+
+// Filter Feed by Day Strip
+function filterFeedByDay(dateIso, el) {
+    document.querySelectorAll('.calendar-day-cell').forEach(c => c.classList.remove('active-day'));
+    el.classList.add('active-day');
+
+    const cards = document.querySelectorAll('.feed-row-card');
+    cards.forEach(card => {
+        const cardDate = card.getAttribute('data-date');
+        if (cardDate === dateIso || !dateIso) {
+            card.style.display = 'grid';
+        } else {
+            card.style.display = 'none';
+        }
+    });
+}
+
+// Filter Feed by Text Input
+function filterFeedByText(query) {
+    const clean = query.toLowerCase().trim();
+    const cards = document.querySelectorAll('.feed-row-card');
+
+    cards.forEach(card => {
+        const sp = card.getAttribute('data-species') || '';
+        if (!clean || sp.includes(clean)) {
+            card.style.display = 'grid';
+        } else {
+            card.style.display = 'none';
+        }
+    });
+}
+
+// Shared-Element Expansion / Modal Opening
+function openDetectionModal(cardEl) {
+    const raw = cardEl.getAttribute('data-json');
+    if (!raw) return;
+
+    try {
+        const data = JSON.parse(raw);
+        document.getElementById('modalSpeciesName').textContent = data.display_name;
+        document.getElementById('modalScientificName').textContent = `${data.scientific} · ${data.order}`;
+        document.getElementById('modalEventId').textContent = data.id || 'DET-LIVE';
+        document.getElementById('modalTimestamp').textContent = data.timestamp;
+        document.getElementById('modalSensorStation').textContent = data.sensor;
+        document.getElementById('modalCoordinates').textContent = `${data.sector} · ${data.coordinates}`;
+        document.getElementById('modalConfidenceVal').textContent = `${data.confidence}%`;
+        document.getElementById('modalConfidenceBar').style.width = `${data.confidence}%`;
+
+        const thumbImg = document.getElementById('modalThumbImg');
+        if (data.image_url) {
+            thumbImg.src = data.image_url;
+            thumbImg.style.display = 'block';
+        } else {
+            thumbImg.style.display = 'none';
+        }
+
+        const rareBadge = document.getElementById('modalRareBadge');
+        if (data.rare) {
+            rareBadge.style.display = 'inline-flex';
+            rareBadge.textContent = `ALERT: ${data.status} · RARE TAXA`;
+        } else {
+            rareBadge.style.display = 'none';
+        }
+
+        document.getElementById('modalIucnBadge').textContent = `IUCN: ${data.status}`;
+        document.getElementById('detailModalBackdrop').classList.add('open');
+    } catch (e) {
+        console.error("Failed to parse modal data", e);
+    }
+}
+
+function closeDetectionModal(e) {
+    if (e && e.target !== document.getElementById('detailModalBackdrop') && !e.target.classList.contains('modal-close-btn')) {
+        return;
+    }
+    document.getElementById('detailModalBackdrop').classList.remove('open');
+}
+</script>
+{% endblock %}
