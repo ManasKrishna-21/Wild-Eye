@@ -29,8 +29,12 @@ from flask import Flask, Response, jsonify, render_template, request, send_from_
 
 from config import CONFIG
 from src.wildeye.detection.classifier import ClassifierLoadError, classify_crop, load_classifier
+from src.wildeye.detection.live_session import process_live_frame
 from src.wildeye.detection.logger import init_log, load_log, log_detection
 from src.wildeye.detection.motion import create_motion_detector, crop_box, detect_motion, largest_box
+
+# Single-user local prototype session store: session_id -> {"subtractor": ..., "last_seen": ...}
+_LIVE_SESSIONS: dict[str, dict] = {}
 from src.wildeye.detection.taxonomy import get_taxonomy_info
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -406,6 +410,62 @@ def classify_frame():
         result["logged"] = True
         result["image_url"] = f"/captures/{filename}"
 
+    return jsonify(result)
+
+
+@app.route("/live-monitor")
+def live_monitor():
+    """Continuous motion-detection live camera monitor."""
+    return render_template(
+        "live_monitor.html",
+        model_ready=MODEL_READY,
+        capture_interval_ms=CONFIG.detection.live_capture_interval_ms,
+        default_confidence_pct=int(round(CONFIG.detection.confidence_threshold * 100)),
+    )
+
+
+@app.route("/api/motion_frame", methods=["POST"])
+def motion_frame():
+    """Run stateful MOG2 motion detection and classification on a polled live frame."""
+    if not MODEL_READY:
+        return jsonify({"error": "No trained model available. Run training first."}), 503
+
+    data = request.get_json(silent=True) or {}
+    session_id = data.get("session_id")
+    if not session_id or not isinstance(session_id, str):
+        return jsonify({"error": "Missing or invalid 'session_id' field."}), 400
+
+    image_data = data.get("image")
+    if not image_data or "," not in image_data:
+        return jsonify({"error": "Missing or malformed 'image' field."}), 400
+
+    try:
+        _, encoded = image_data.split(",", 1)
+        binary = base64.b64decode(encoded)
+        img_array = np.frombuffer(binary, dtype=np.uint8)
+        frame = cv2.imdecode(img_array, cv2.IMREAD_COLOR)
+        if frame is None:
+            raise ValueError("cv2.imdecode returned None -- not a valid image.")
+    except Exception as exc:
+        logger.exception("Failed to decode uploaded frame")
+        return jsonify({"error": f"Could not decode image: {exc}"}), 400
+
+    raw_threshold = data.get("confidence_threshold")
+    confidence_threshold = None
+    if raw_threshold is not None:
+        try:
+            confidence_threshold = max(0.0, min(1.0, float(raw_threshold)))
+        except (TypeError, ValueError):
+            return jsonify({"error": "Invalid 'confidence_threshold' field."}), 400
+
+    result = process_live_frame(
+        session_id=session_id,
+        frame=frame,
+        sessions_dict=_LIVE_SESSIONS,
+        classifier=classifier,
+        class_names=class_names,
+        confidence_threshold=confidence_threshold,
+    )
     return jsonify(result)
 
 
