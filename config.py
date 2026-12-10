@@ -111,6 +111,9 @@ class DetectionConfig:
     log_every_n_frames: int = 15
     mog2_history: int = 500
     mog2_var_threshold: float = 50.0
+    live_capture_interval_ms: int = 800
+    live_session_ttl_seconds: int = 120
+    alert_species: list[str] = field(default_factory=lambda: ["dog"])
 
 
 @dataclass(frozen=True)
