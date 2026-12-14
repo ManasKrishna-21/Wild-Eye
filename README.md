@@ -5,6 +5,7 @@ WildEye is a field‑biology tool that combines a SOC‑style dashboard with a n
 
 ## Features
 - **Live HUD** – Full‑screen camera view with corner brackets, typewriter style readouts, confidence bars, and a bottom‑sheet result card.
+- **Live Motion Monitor** – Continuous webcam polling (`/live-monitor`) using stateful MOG2 background subtraction (`/api/motion_frame`), live confidence threshold slider, and dog alerts (synthesized audio alarm + crimson edge flash).
 - **Dashboard** – Key statistics, radar/spider chart of orders, detection‑trend line chart, heat‑map of sensor stations, field‑activity calendar, and circular progress rings.
 - **Model Insights** – Architecture comparison, evaluation metrics, Grad‑CAM visualisations, and TFLite benchmark table.
 - **Upload Video** – Process pre‑recorded clips with motion detection and classification.
@@ -44,7 +45,7 @@ Open `http://127.0.0.1:5000/` in your browser.
 ├─ templates/         # Jinja2 HTML templates
 ├─ src/
 │   └─ wildeye/
-│       ├─ detection/   # Classifier, logger, motion, taxonomy
+│       ├─ detection/   # Classifier, live_session, logger, motion, taxonomy
 │       └─ data/       # Helper scripts for dataset preparation
 ├─ data/               # Downloaded datasets (ignored)
 ├─ models/             # Trained model files (ignored)
