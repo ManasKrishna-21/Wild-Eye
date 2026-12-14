@@ -334,3 +334,19 @@ To ensure safe, ethical, and reliable operation of WildEye in both educational a
 - [ ] **DON'T** reload the Keras or TFLite model inside web request handlers or per-frame loops. The model is intentionally loaded once at startup in `app.py` to preserve performance.
 - [ ] **DON'T** share a single `cv2.BackgroundSubtractorMOG2` instance across different video sources or different video files—each video stream requires its own background subtractor to learn its specific background.
 - [ ] **DON'T** commit massive video files, heavy raw image datasets, or `.venv` binaries to version control. Always maintain the cleanliness defined in `.gitignore`.
+
+---
+
+## Live Motion Monitor (Continuous Webcam Detection)
+
+The `/live-monitor` page extends WildEye's detection pipeline to run continuous OpenCV `MOG2` background subtraction against a live browser webcam feed without requiring WebRTC or server-side camera access.
+
+- **Polling & Stateful Sessions (`src/wildeye/detection/live_session.py`, `/api/motion_frame`)**:
+  - The browser captures frames on a configurable `setInterval` (`CONFIG.detection.live_capture_interval_ms`, default `800ms`) and sends them with a page-load `session_id` UUID.
+  - Because `cv2.createBackgroundSubtractorMOG2()` is stateful frame-over-frame, the backend maintains an in-memory `_LIVE_SESSIONS` dictionary (single-user local prototype) and evicts idle sessions after `CONFIG.detection.live_session_ttl_seconds` (default `120s`).
+  - Detections clearing the threshold are logged with `source="live_monitor"` using the existing CSV schema.
+- **Dog Alert (`CONFIG.detection.alert_species`)**:
+  - When a detected species matches `alert_species` (default `["dog"]`, case-insensitive) and clears the confidence threshold, `/api/motion_frame` returns `"is_alert": true`.
+  - The frontend unlocks a synthesized `AudioContext` tone on the user's first interaction (to satisfy browser autoplay rules), plays the alarm, and triggers a full-viewport crimson edge flash (`#alertFlashOverlay`), debounced until the alert clears or a 5-second cooldown passes.
+- **Confidence Threshold Slider**:
+  - The `/live-monitor` slider (`0–100%`, defaulting to `CONFIG.detection.confidence_threshold * 100`) sends a per-request `"confidence_threshold"` float (`0.0–1.0`) to `/api/motion_frame`, overriding logging and alert decisions for that request without mutating global `CONFIG`.
