@@ -1,8 +1,8 @@
 # Trained model artifacts -- large binaries, never commit. Share via a
 # release asset or a download link in README.md instead.
-models/*.keras
-models/*.tflite
-models/class_names.json
+# models/*.keras
+# models/*.tflite
+# models/class_names.json
 
 # Dataset -- download it with src/wildeye/data/prepare.py, don't commit it.
 data/animals/
